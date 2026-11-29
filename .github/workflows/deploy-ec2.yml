@@ -167,7 +167,7 @@ jobs:
             --arg tag "$RELEASE_TAG" \
             '{
               commands: [
-                "set -euo pipefail",
+                "set -eu",
                 "export PATH=\"/snap/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\"",
                 ("aws s3 cp \"s3://" + $bucket + "/deployments/" + $tag + "/apply-release.sh\" \"/tmp/apply-release-" + $tag + ".sh\" --only-show-errors"),
                 ("chmod +x \"/tmp/apply-release-" + $tag + ".sh\""),
