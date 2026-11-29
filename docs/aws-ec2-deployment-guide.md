@@ -52,7 +52,7 @@ Internet Users (Staff ERP, Customers, Suppliers, Drivers, Public Website)
 │  │  ┌─────────────────────────────────────────────────────────────┐  │  │
 │  │  │ systemd: yfc-backend (User: yfc, Java 21 JRE, 127.0.0.1:8080)│  │  │
 │  │  │  • Reads secrets from /etc/yfc/yfc.env (root-only 0600)     │  │  │
-│  │  │  • Runs Flyway V1–V27 migrations automatically on startup   │  │  │
+│  │  │  • Runs Flyway V1–V28 migrations automatically on startup   │  │  │
 │  │  │  • Stores sessions in PostgreSQL (persistent_sessions)      │  │  │
 │  │  │  • Signs S3 requests using EC2 IAM Role (IMDSv2)            │  │  │
 │  │  └──────────────┬─────────────────────────────┬────────────────┘  │  │
@@ -318,7 +318,7 @@ Fill every section carefully:
 |---|---|---|
 | **Creation method** | **Standard create** | **Why NOT Easy create?** Easy create hides critical settings like Initial Database Name, VPC Security Group selection, and backup configuration. |
 | **Engine type** | **PostgreSQL** | YFC uses PostgreSQL-specific SQL (`BYTEA`, `TIMESTAMP WITH TIME ZONE`, `OCTET_LENGTH`, `CHECK` constraints) and `flyway-database-postgresql`. |
-| **Engine version** | **PostgreSQL 17.x** (latest 17 minor) | Matches `backend/compose.yml` (`postgres:17`), CI (`.github/workflows/backend.yml`), and verified migration compatibility (`V1`–`V27`). |
+| **Engine version** | **PostgreSQL 17.x** (latest 17 minor) | Matches `backend/compose.yml` (`postgres:17`), CI (`.github/workflows/backend.yml`), and verified migration compatibility (`V1`–`V28`). |
 | **Templates** | **Dev/Test** (or **Free tier** if eligible) to start; **Production** for Multi-AZ | Dev/Test lets you choose Single-AZ `db.t4g.micro`/`small` to keep costs low while still enabling backups and encryption. Switch to Multi-AZ when your SLA requires automatic 60-second failover. |
 | **Availability and durability** | **Single-AZ DB instance** (or Multi-AZ for HA) | Single-AZ cuts RDS cost in half; Multi-AZ doubles cost but adds synchronous standby failover. |
 | **DB instance identifier** | `yfc-prod-db` | Clear AWS resource name (this is NOT the SQL database name—that comes below). |
@@ -895,7 +895,7 @@ ls -lh target/yfc-backend-*.jar
 
 **Explanation of every piece:**
 - `clean`: Deletes the old `target/` directory first so stale compiled `.class` files or deleted migration files from previous branches cannot accidentally stay in the JAR.
-- `package`: Compiles Java 21 bytecode, copies `src/main/resources` (including `application.yml`, `application-prod.yml`, and all 26 Flyway SQL files in `db/migration/`), and triggers `spring-boot-maven-plugin` (`repackage`) to assemble a self-contained executable fat JAR containing embedded Tomcat + all dependencies.
+- `package`: Compiles Java 21 bytecode, copies `src/main/resources` (including `application.yml`, `application-prod.yml`, and all 27 Flyway SQL files in `db/migration/`), and triggers `spring-boot-maven-plugin` (`repackage`) to assemble a self-contained executable fat JAR containing embedded Tomcat + all dependencies.
 - `-DskipTests`: Skips re-running the test suite we *just* passed in Step 8.1 (if you didn't run Step 8.1, omit `-DskipTests` so Maven always tests before packaging!).
 - **Output file:** `backend/target/yfc-backend-0.1.0-SNAPSHOT.jar` (~84 MB). *(Ignore `yfc-backend-0.1.0-SNAPSHOT.jar.original`—that is the thin pre-repackage JAR without dependencies and is not runnable.)*
 - **Cross-architecture compatibility:** Because Java compiles to platform-independent JVM bytecode, a JAR built on an Apple Silicon Mac (ARM64) or Intel Mac (x86_64) runs identically on both `t4g.small` (ARM64) and `t3.small` (x86_64) EC2 instances!
@@ -1009,7 +1009,7 @@ sudo journalctl -u yfc-backend -f
 **What you MUST see on a healthy first boot against the empty RDS database:**
 1. Active profile logged: `The following 1 profile is active: "prod"`.
 2. HikariCP connects to your RDS PostgreSQL 17 endpoint over TLS.
-3. Flyway detects an empty database, creates `flyway_schema_history`, and applies all **26 migration scripts** (`V1` through `V17`, and `V19` through `V27` — note `V18` is intentionally absent from project history, so version progresses cleanly from `1` to `27`).
+3. Flyway detects an empty database, creates `flyway_schema_history`, and applies all **27 migration scripts** (`V1` through `V17`, and `V19` through `V28` — note `V18` is intentionally absent from project history, so version progresses cleanly from `1` to `28`).
 4. Hibernate runs `ddl-auto: validate` (`application.yml`) and confirms JPA entities match the PostgreSQL schema 100%.
 5. `BootstrapAdmin` (`@Profile("!test | local")`, which is active under `prod`) sees `accounts.count() == 0`, creates your initial `SUPER_ADMIN` account, and writes `ADMIN_BOOTSTRAPPED` to `audit_events`.
 6. Tomcat starts on `127.0.0.1:8080` and prints `Started YfcApplication in ... seconds`.
@@ -1082,7 +1082,7 @@ echo ""
 psql "host=<your-rds-endpoint> port=5432 dbname=yfc user=yfc sslmode=verify-full sslrootcert=/opt/yfc/certs/aws-rds-global-bundle.pem" \
   -c "SELECT version, description, success FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 5;"
 ```
-- **Expected:** Top row shows version `27` (`phase2 enterprise ops`) with `success = t`.
+- **Expected:** Top row shows version `28` (`login failure client ip`) with `success = t`.
 
 ---
 
@@ -1188,7 +1188,7 @@ Every environment variable recognized by YFC backend (`backend/src/main/resource
 | `SESSION_TTL_HOURS` | `12` | `12` | Rolling TTL for DB-backed `YFC_SESSION` rows (`persistent_sessions`). |
 | `RATE_LIMIT_ENABLED` | `true` | `true` | Enables per-IP rate limiting on login, password reset, public writes, and public reads. |
 | `RATE_LIMIT_TRUST_PROXY` | `false` | `true` | **Must be `true` behind Nginx** so real client IP is rate-limited instead of `127.0.0.1`. |
-| `RATE_LIMIT_LOGIN_PER_MIN` | `25` | `25` | Max `POST /login` attempts per IP per minute (in addition to `LoginProtection` 5-fail / 15-min per-username lockout). |
+| `RATE_LIMIT_LOGIN_PER_MIN` | `25` | `25` | Max `POST /login` attempts per IP per minute (in addition to `LoginProtection` 5-fail / 15-min per-`(username, IP)` lockout and 25-fail global username cap). |
 | `RATE_LIMIT_AUTH_PER_MIN` | `10` | `10` | Max `POST /api/v1/auth/password-reset` per IP per minute. |
 | `RATE_LIMIT_PUBLIC_WRITE_PER_MIN` | `15` | `15` | Max public enquiries / account applications per IP per minute. |
 | `RATE_LIMIT_PUBLIC_READ_PER_MIN` | `120` | `120` | Max public site / quote reads per IP per minute. |
@@ -1265,18 +1265,20 @@ sudo journalctl -u yfc-backend -f
 
 ---
 
-## 14. Appendix C — Automated CI/CD Auto-Deploy via GitHub Actions (S3 + AWS SSM + OIDC)
+## 14. Appendix C — Release Artifact Workflow & Optional CI/CD Auto-Deploy (S3 + AWS SSM + OIDC)
 
-This repository includes a ready-to-use automated deployment pipeline:
-- **Workflow:** `.github/workflows/deploy-ec2.yml`
-- **EC2 release script:** `deploy/ec2/apply-release.sh`
+This repository includes:
+- **Release build workflow (currently manual-only):** `.github/workflows/build-release.yml` (`Build Release Artifacts`, triggered via `workflow_dispatch` so pushes to `main` only run verification checks until your EC2 instance and GitHub `production` environment are configured).
+- **EC2 release script:** `deploy/ec2/apply-release.sh` (atomically activates `/opt/yfc/current.jar`, auto-rolls back the JAR if `/actuator/health` fails, deploys versioned frontend releases under `/var/www/yfc-releases/` with an atomic `/var/www/yfc` symlink, and retains the newest 5 backend and frontend releases).
 
-Whenever you run `git push origin main` (or trigger the workflow manually from the GitHub **Actions** tab), GitHub automatically:
+When you are ready to enable automatic deployment on `push` to `main`, complete the one-time AWS OIDC + SSM setup below and add the `deploy-to-ec2` job back into `.github/workflows/build-release.yml` (you can reference commit `561dc1e^` for the exact job definition). Once enabled, GitHub automatically:
 1. Runs the full backend test suite against PostgreSQL 17 + H2 (`mvn -B -f backend/pom.xml clean verify`) and packages `yfc-backend.jar`.
 2. Runs frontend dependency install (`npm ci`), unit tests (`npm test`), TypeScript check, and Vite production build (`npm run build`), archiving `frontend/dist/`.
 3. **Only if BOTH jobs pass**, authenticates to AWS using **short-lived GitHub OIDC tokens** (zero static AWS keys, zero SSH keys!).
 4. Uploads `yfc-backend.jar`, `frontend-dist.tar.gz`, and `deploy/ec2/apply-release.sh` to your private S3 bucket under `deployments/<timestamp>-<commit>/`.
-5. Invokes **AWS Systems Manager (`AWS-RunShellScript`)** on your EC2 instance to download the release from S3, atomically activate `/opt/yfc/current.jar`, restart `yfc-backend`, poll `http://127.0.0.1:8080/actuator/health` until `{"status":"UP"}` (auto-rolling back the backend JAR if unhealthy!), sync `/var/www/yfc/`, and retain the newest 5 JARs.
+5. Invokes **AWS Systems Manager (`AWS-RunShellScript`)** on your EC2 instance to download the release from S3, atomically activate `/opt/yfc/current.jar`, restart `yfc-backend`, poll `http://127.0.0.1:8080/actuator/health` until `{"status":"UP"}` (auto-rolling back the backend JAR if unhealthy without touching the live frontend!), swap `/var/www/yfc` to the new versioned frontend release, and retain the newest 5 backend JARs and frontend directories.
+
+> **Database rollback reminder:** Take a manual RDS snapshot before deploying any release with new Flyway SQL migrations. `apply-release.sh` rolls back `/opt/yfc/current.jar` automatically on a failed health check, but Flyway migrations are forward-only.
 
 ### Why S3 + AWS SSM + OIDC instead of SSH (`scp`/`rsync`) from GitHub Actions?
 - **No port 22 open to `0.0.0.0/0`:** GitHub-hosted runners use dynamic Azure IPs that change every run. Using SSH from GitHub would force you to open port 22 to the entire internet (contradicting our hardened `yfc-ec2-sg`). AWS SSM communicates over an outbound HTTPS channel initiated by `amazon-ssm-agent` inside EC2—**zero inbound ports needed!**
@@ -1351,7 +1353,7 @@ In AWS Console → **IAM → Roles → Create role**:
      ]
    }
    ```
-   > **CRITICAL OIDC DETAIL:** Because `.github/workflows/deploy-ec2.yml` sets `environment: production` on the `deploy-to-ec2` job, GitHub sets the OIDC `sub` claim to `repo:manava10/YFCProjects:environment:production` (NOT `ref:refs/heads/main`). Matching that exact string ensures AWS STS accepts the token—and locking the `production` GitHub environment to branch `main` (Step 5 below) guarantees no other branch or PR can assume this role.
+   > **CRITICAL OIDC DETAIL:** When you enable the `deploy-to-ec2` job with `environment: production` in `.github/workflows/build-release.yml`, GitHub sets the OIDC `sub` claim to `repo:manava10/YFCProjects:environment:production` (NOT `ref:refs/heads/main`). Matching that exact string ensures AWS STS accepts the token—and locking the `production` GitHub environment to branch `main` (Step 5 below) guarantees no other branch or PR can assume this role.
 3. Click **Next**, skip managed policies, click **Next**, name the role **`yfc-github-deploy-role`**, and click **Create role**.
 4. Open **`yfc-github-deploy-role` → Add permissions → Create inline policy → JSON**, name it `yfc-github-deploy-policy`, and paste (replacing `<your-account-id>`, `<your-aws-region>`, `<your-ec2-instance-id>`):
    ```json

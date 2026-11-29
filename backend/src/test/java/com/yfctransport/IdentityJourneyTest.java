@@ -354,6 +354,114 @@ class IdentityJourneyTest {
   }
 
   @Test
+  void failedSignInsFromOneIpDoNotLockOutLegitimateUserFromAnotherIp() throws Exception {
+    var admin = admin();
+    String user = username();
+    create(admin, user, "OPERATIONS");
+
+    for (int i = 0; i < 5; i++) {
+      mvc.perform(
+              post("/login")
+                  .with(csrf())
+                  .param("username", user)
+                  .param("password", "wrong-password-xx")
+                  .with(
+                      req -> {
+                        req.setRemoteAddr("198.51.100.10");
+                        return req;
+                      }))
+          .andExpect(status().isUnauthorized());
+    }
+
+    // Attacker IP is now locked out
+    var attackerBlocked =
+        mvc.perform(
+                post("/login")
+                    .with(csrf())
+                    .param("username", user)
+                    .param("password", PASSWORD)
+                    .with(
+                        req -> {
+                          req.setRemoteAddr("198.51.100.10");
+                          return req;
+                        }))
+            .andExpect(status().isUnauthorized())
+            .andReturn();
+    assertThat(attackerBlocked.getResponse().getErrorMessage())
+        .contains("Too many failed sign-in attempts");
+
+    // Legitimate user from a different IP can still sign in
+    mvc.perform(
+            post("/login")
+                .with(csrf())
+                .param("username", user)
+                .param("password", PASSWORD)
+                .with(
+                    req -> {
+                      req.setRemoteAddr("203.0.113.25");
+                      return req;
+                    }))
+        .andExpect(status().isNoContent());
+
+    // Attacker IP remains locked out even after legitimate login succeeded elsewhere
+    var attackerStillBlocked =
+        mvc.perform(
+                post("/login")
+                    .with(csrf())
+                    .param("username", user)
+                    .param("password", PASSWORD)
+                    .with(
+                        req -> {
+                          req.setRemoteAddr("198.51.100.10");
+                          return req;
+                        }))
+            .andExpect(status().isUnauthorized())
+            .andReturn();
+    assertThat(attackerStillBlocked.getResponse().getErrorMessage())
+        .contains("Too many failed sign-in attempts");
+  }
+
+  @Test
+  void distributedFailedSignInsAcrossManyIpsTriggerGlobalUsernameLockout() throws Exception {
+    var admin = admin();
+    String user = username();
+    create(admin, user, "OPERATIONS");
+
+    for (int ipIdx = 1; ipIdx <= 5; ipIdx++) {
+      String ip = "198.51.100." + (20 + ipIdx);
+      for (int attempt = 0; attempt < 5; attempt++) {
+        mvc.perform(
+                post("/login")
+                    .with(csrf())
+                    .param("username", user)
+                    .param("password", "wrong-password-xx")
+                    .with(
+                        req -> {
+                          req.setRemoteAddr(ip);
+                          return req;
+                        }))
+            .andExpect(status().isUnauthorized());
+      }
+    }
+
+    var distributedBlocked =
+        mvc.perform(
+                post("/login")
+                    .with(csrf())
+                    .param("username", user)
+                    .param("password", PASSWORD)
+                    .with(
+                        req -> {
+                          req.setRemoteAddr("203.0.113.99");
+                          return req;
+                        }))
+            .andExpect(status().isUnauthorized())
+            .andReturn();
+    assertThat(distributedBlocked.getResponse().getErrorMessage())
+        .contains("Too many failed sign-in attempts");
+  }
+
+  @Test
   void csrfTokenEnablesRealLoginAndLogoutEndsSession() throws Exception {
     var result = mvc.perform(get("/api/v1/csrf")).andExpect(status().isOk()).andReturn();
     String token = JsonPath.read(result.getResponse().getContentAsString(), "$.token");

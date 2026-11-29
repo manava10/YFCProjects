@@ -8,9 +8,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 class LoginLockFilter extends OncePerRequestFilter {
   private final LoginProtection protection;
+  private final boolean trustProxy;
 
-  LoginLockFilter(LoginProtection protection) {
+  LoginLockFilter(LoginProtection protection, boolean trustProxy) {
     this.protection = protection;
+    this.trustProxy = trustProxy;
   }
 
   @Override
@@ -23,7 +25,8 @@ class LoginLockFilter extends OncePerRequestFilter {
             : request.getServletPath();
     if ("POST".equalsIgnoreCase(request.getMethod())
         && path.endsWith("/login")
-        && protection.locked(request.getParameter("username"))) {
+        && protection.locked(
+            request.getParameter("username"), ClientIpResolver.resolve(request, trustProxy))) {
       response.sendError(401, "Too many failed sign-in attempts. Try again later.");
       return;
     }

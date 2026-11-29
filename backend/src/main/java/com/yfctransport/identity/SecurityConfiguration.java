@@ -95,7 +95,9 @@ class SecurityConfiguration {
                               return;
                             }
                           }
-                          logins.succeeded(auth.getName());
+                          logins.succeeded(
+                              auth.getName(),
+                              ClientIpResolver.resolve(request, rateLimiter.isTrustProxy()));
                           var principal = (AccountPrincipal) auth.getPrincipal();
                           persistentSessions.issue(principal, request, response);
                           audit.recordAs(
@@ -108,7 +110,9 @@ class SecurityConfiguration {
                         })
                     .failureHandler(
                         (request, response, error) -> {
-                          logins.failed(request.getParameter("username"));
+                          logins.failed(
+                              request.getParameter("username"),
+                              ClientIpResolver.resolve(request, rateLimiter.isTrustProxy()));
                           audit.recordAs(
                               "ANONYMOUS", "LOGIN_FAILED", "USER", null, "Authentication failed");
                           response.sendError(401, "Invalid credentials");
@@ -133,7 +137,9 @@ class SecurityConfiguration {
                     .permissionsPolicyHeader(
                         p -> p.policy("camera=(), microphone=(), geolocation=()")))
         .addFilterBefore(new PublicRateLimitFilter(rateLimiter), UsernamePasswordAuthenticationFilter.class)
-        .addFilterBefore(new LoginLockFilter(logins), UsernamePasswordAuthenticationFilter.class)
+        .addFilterBefore(
+            new LoginLockFilter(logins, rateLimiter.isTrustProxy()),
+            UsernamePasswordAuthenticationFilter.class)
         .addFilterBefore(new PersistentSessionFilter(persistentSessions), AnonymousAuthenticationFilter.class)
         .addFilterBefore(
             new SessionValidityFilter(accounts, persistentSessions), AuthorizationFilter.class)

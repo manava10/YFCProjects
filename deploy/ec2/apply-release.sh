@@ -5,16 +5,24 @@
 # Usage:
 #   sudo bash apply-release.sh <s3-bucket> <release-tag>
 #
+# IMPORTANT — Database migration safety:
+#   Flyway migrations are forward-only. Before deploying a release that includes
+#   new SQL migrations, take a manual RDS snapshot first. If the backend fails
+#   its health check, this script automatically rolls back /opt/yfc/current.jar,
+#   but it cannot revert database schema changes already applied by Flyway.
+#
 # What this script does:
 #   1. Downloads yfc-backend.jar and frontend-dist.tar.gz from S3 into a temp dir.
 #   2. Atomically activates the new backend JAR via /opt/yfc/current.jar symlink
 #      and restarts yfc-backend.service.
 #   3. Waits up to 90s for http://127.0.0.1:8080/actuator/health to report UP.
 #      - If unhealthy: prints recent journalctl logs, automatically rolls back
-#        to the previous JAR (if one existed), and exits non-zero.
-#   4. Once backend is verified UP, stages and atomically syncs frontend/dist
-#      into /var/www/yfc/ with proper Nginx read permissions.
-#   5. Prunes old backend JARs in /opt/yfc/releases/, retaining the newest 5.
+#        to the previous JAR (if one existed) without touching the live frontend,
+#        and exits non-zero.
+#   4. Once backend is verified UP, stages frontend/dist into a versioned folder
+#      under /var/www/yfc-releases/frontend-<release-tag>/ and atomically swaps
+#      the /var/www/yfc symlink (enabling instant manual frontend rollback too).
+#   5. Prunes old backend JARs and frontend release dirs, retaining the newest 5.
 # ==============================================================================
 set -euo pipefail
 
@@ -52,6 +60,8 @@ trap cleanup EXIT
 
 S3_PREFIX="s3://${BUCKET}/deployments/${RELEASE_TAG}"
 NEW_JAR="/opt/yfc/releases/yfc-backend-${RELEASE_TAG}.jar"
+FRONTEND_RELEASES_DIR="/var/www/yfc-releases"
+NEW_FRONTEND_DIR="${FRONTEND_RELEASES_DIR}/frontend-${RELEASE_TAG}"
 
 echo "==> [1/5] Downloading release '${RELEASE_TAG}' from ${S3_PREFIX}..."
 aws s3 cp "${S3_PREFIX}/yfc-backend.jar" "${WORK_DIR}/yfc-backend.jar" --only-show-errors
@@ -102,20 +112,33 @@ if [ "$HEALTHY" -ne 1 ]; then
   exit 1
 fi
 
-echo "==> [5/5] Deploying frontend static bundle to /var/www/yfc/..."
-mkdir -p "${WORK_DIR}/frontend-dist" /var/www/yfc
-tar -xzf "${WORK_DIR}/frontend-dist.tar.gz" -C "${WORK_DIR}/frontend-dist"
+echo "==> [5/5] Deploying versioned frontend static bundle to ${NEW_FRONTEND_DIR}..."
+mkdir -p "${FRONTEND_RELEASES_DIR}"
+rm -rf "${NEW_FRONTEND_DIR}"
+mkdir -p "${NEW_FRONTEND_DIR}"
+tar -xzf "${WORK_DIR}/frontend-dist.tar.gz" -C "${NEW_FRONTEND_DIR}"
 
-if [ ! -f "${WORK_DIR}/frontend-dist/index.html" ]; then
+if [ ! -f "${NEW_FRONTEND_DIR}/index.html" ]; then
   echo "ERROR: Extracted frontend archive does not contain index.html!" >&2
+  rm -rf "${NEW_FRONTEND_DIR}"
   exit 1
 fi
 
-rsync -a --delete "${WORK_DIR}/frontend-dist/" /var/www/yfc/
-chown -R ubuntu:www-data /var/www/yfc
-chmod -R u=rwX,g=rX,o=rX /var/www/yfc
+chown -R ubuntu:www-data "${NEW_FRONTEND_DIR}"
+chmod -R u=rwX,g=rX,o=rX "${NEW_FRONTEND_DIR}"
 
-# Retain the 5 most recent backend JARs for quick manual rollback; prune older ones
-ls -1t /opt/yfc/releases/yfc-backend-*.jar | tail -n +6 | xargs -r rm -f
+# One-time migration if /var/www/yfc was previously a plain directory rather than a symlink
+if [ -d /var/www/yfc ] && [ ! -L /var/www/yfc ]; then
+  mv /var/www/yfc "${FRONTEND_RELEASES_DIR}/frontend-pre-symlink-${RELEASE_TAG}"
+fi
 
-echo "==> Deployment '${RELEASE_TAG}' succeeded! Backend UP and frontend synced."
+# Atomically swap the /var/www/yfc symlink so Nginx never sees a partial directory state
+NEXT_LINK="/var/www/.yfc-next-${RELEASE_TAG}"
+ln -sfn "${NEW_FRONTEND_DIR}" "${NEXT_LINK}"
+mv -Tf "${NEXT_LINK}" /var/www/yfc
+
+# Retain the 5 most recent backend JARs and frontend releases for quick manual rollback
+ls -1t /opt/yfc/releases/yfc-backend-*.jar 2>/dev/null | tail -n +6 | xargs -r rm -f
+ls -1dt "${FRONTEND_RELEASES_DIR}"/frontend-* 2>/dev/null | tail -n +6 | xargs -r rm -rf
+
+echo "==> Deployment '${RELEASE_TAG}' succeeded! Backend UP and frontend symlink updated."

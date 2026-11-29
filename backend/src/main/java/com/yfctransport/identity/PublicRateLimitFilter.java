@@ -52,7 +52,7 @@ class PublicRateLimitFilter extends OncePerRequestFilter {
     }
 
     if (scope != null) {
-      String ip = clientIp(request);
+      String ip = ClientIpResolver.resolve(request, limiter.isTrustProxy());
       var decision = limiter.check(scope + "|" + ip, limit);
       response.setHeader("X-RateLimit-Limit", String.valueOf(decision.limit()));
       response.setHeader("X-RateLimit-Remaining", String.valueOf(decision.remaining()));
@@ -71,15 +71,5 @@ class PublicRateLimitFilter extends OncePerRequestFilter {
       }
     }
     chain.doFilter(request, response);
-  }
-
-  private String clientIp(HttpServletRequest request) {
-    if (limiter.isTrustProxy()) {
-      String forwarded = request.getHeader("X-Forwarded-For");
-      if (forwarded != null && !forwarded.isBlank()) {
-        return forwarded.split(",")[0].strip();
-      }
-    }
-    return request.getRemoteAddr() == null ? "unknown" : request.getRemoteAddr();
   }
 }

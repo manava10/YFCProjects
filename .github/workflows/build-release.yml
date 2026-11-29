@@ -1,0 +1,91 @@
+name: Build Release Artifacts
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test-backend:
+    name: Test & Build Backend JAR
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: yfc_test
+          POSTGRES_USER: yfc
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U yfc -d yfc_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      YFC_TEST_POSTGRES_URL: jdbc:postgresql://localhost:5432/yfc_test
+      YFC_TEST_POSTGRES_USER: yfc
+      YFC_TEST_POSTGRES_PASSWORD: ci-only-password
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Run full test suite (H2 + PostgreSQL 17) & package JAR
+        run: mvn -B -f backend/pom.xml clean verify
+
+      - name: Verify runnable JAR exists
+        run: |
+          JAR_PATH="$(ls backend/target/yfc-backend-*.jar | grep -v '\.original$' | head -n 1)"
+          test -s "$JAR_PATH"
+          cp "$JAR_PATH" backend/target/yfc-backend.jar
+          ls -lh backend/target/yfc-backend.jar
+
+      - name: Upload backend JAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: yfc-backend-jar
+          path: backend/target/yfc-backend.jar
+          retention-days: 1
+
+  build-and-test-frontend:
+    name: Test & Build Frontend Bundle
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install exact lockfile dependencies
+        run: npm ci
+
+      - name: Run frontend tests
+        run: npm test
+
+      - name: Type-check & build production bundle
+        run: npm run build
+
+      - name: Archive frontend/dist
+        run: |
+          test -f dist/index.html
+          tar -czf ../frontend-dist.tar.gz -C dist .
+          ls -lh ../frontend-dist.tar.gz
+
+      - name: Upload frontend archive artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: yfc-frontend-dist
+          path: frontend-dist.tar.gz
+          retention-days: 1

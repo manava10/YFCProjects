@@ -39,4 +39,14 @@ class PublicRateLimitFilterTest {
     filter.doFilter(otherIpReq, otherIpRes, new MockFilterChain());
     assertThat(otherIpRes.getStatus()).isEqualTo(200);
   }
+
+  @Test
+  void clientIpResolverHonorsTrustProxyFlag() {
+    var req = new MockHttpServletRequest("POST", "/login");
+    req.setRemoteAddr("127.0.0.1");
+    req.addHeader("X-Forwarded-For", "198.51.100.42, 10.0.0.1");
+
+    assertThat(ClientIpResolver.resolve(req, false)).isEqualTo("127.0.0.1");
+    assertThat(ClientIpResolver.resolve(req, true)).isEqualTo("198.51.100.42");
+  }
 }
