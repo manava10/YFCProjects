@@ -471,7 +471,9 @@
 .pub-truck-frame img {
   width: 100%;
   height: 360px;
-  object-fit: cover;
+  background: #000000;
+  object-fit: contain;
+  object-position: center;
   display: block;
 }
 
@@ -1366,7 +1368,13 @@
   width: 100%;
   height: 340px;
   object-fit: cover;
+  object-position: center;
   display: block;
+}
+
+.pub-about-photo img.pub-photo-contain {
+  background: #000000;
+  object-fit: contain;
 }
 
 .pub-about-photo figcaption {
@@ -1823,5 +1831,9 @@
   }
   .pub-floating-wa {
     padding: 13px;
+  }
+  .pub-truck-frame img,
+  .pub-about-photo img.pub-photo-contain {
+    height: 240px;
   }
 }

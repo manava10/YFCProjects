@@ -487,7 +487,7 @@ export function PublicSite() {
             <div className="pub-hero-visual">
               <figure className="pub-truck-frame">
                 <img
-                  src="/media/truck.jpg"
+                  src="/media/truck.jpg?v=2"
                   alt="YFC Transport owned TATA Signa tipper fleet"
                   fetchPriority="high"
                   decoding="async"
@@ -1018,7 +1018,16 @@ export function PublicSite() {
 
             <figure className="pub-about-photo">
               <img
-                src={profile.aboutImage || "/media/plant.jpg"}
+                className={
+                  (profile.aboutImage || "/media/plant.jpg") === "/media/truck.jpg"
+                    ? "pub-photo-contain"
+                    : undefined
+                }
+                src={
+                  (profile.aboutImage || "/media/plant.jpg") === "/media/truck.jpg"
+                    ? "/media/truck.jpg?v=2"
+                    : profile.aboutImage || "/media/plant.jpg"
+                }
                 alt={profile.aboutCaption || "YFC crusher and transport operations"}
                 loading="lazy"
                 decoding="async"
