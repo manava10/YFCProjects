@@ -50,7 +50,7 @@ jobs:
           cache-dependency-path: backend/pom.xml
 
       - name: Run full test suite (H2 + PostgreSQL 17) & package JAR
-        run: mvn -B -f backend/pom.xml clean verify
+        run: mvn -B -U -f backend/pom.xml clean verify
 
       - name: Verify runnable JAR exists
         run: |

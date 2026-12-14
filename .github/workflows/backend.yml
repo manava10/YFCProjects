@@ -33,4 +33,4 @@ jobs:
           java-version: '21'
           cache: maven
           cache-dependency-path: backend/pom.xml
-      - run: mvn -B -f backend/pom.xml verify
+      - run: mvn -B -U -f backend/pom.xml verify
