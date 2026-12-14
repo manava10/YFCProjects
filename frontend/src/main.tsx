@@ -368,7 +368,7 @@ function App() {
           <Link className="brand" to="/">
             <span className="brandmark">Y</span>
             <span>
-              YFC<span className="brand-sub">TRANSPORT ERP</span>
+              YFC<span className="brand-sub">TRANSPORT &amp; BUILDING MATERIAL SUPPLY</span>
             </span>
           </Link>
           <button
@@ -608,7 +608,7 @@ function StaffLogin({ error }: { error: unknown }) {
         <Link className="brand" to="/">
           <span className="brandmark">Y</span>
           <span>
-            YFC<span className="brand-sub">TRANSPORT ERP</span>
+            YFC<span className="brand-sub">TRANSPORT &amp; BUILDING MATERIAL SUPPLY</span>
           </span>
         </Link>
         <p className="eyebrow" style={{ color: "#93c5fd" }}>INTERNAL OFFICE WORKSPACE</p>

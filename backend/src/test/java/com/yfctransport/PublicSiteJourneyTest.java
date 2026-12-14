@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
@@ -178,6 +179,77 @@ class PublicSiteJourneyTest {
     mvc.perform(get("/api/v1/site/desk").with(user("ops").roles("OPERATIONS")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.enquiries[?(@.reference == '" + enquiryRef + "')].name").value("Site Buyer"));
+  }
+
+  @Test
+  void staffCanUploadSiteMediaAndAssignToMaterialsAndPlants() throws Exception {
+    byte[] png =
+        new byte[] {
+          (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D
+        };
+    MockMultipartFile file = new MockMultipartFile("file", "crusher.png", "image/png", png);
+
+    mvc.perform(multipart("/api/v1/site/media").file(file).with(anonymous()).with(csrf()))
+        .andExpect(status().isUnauthorized());
+
+    String uploaded =
+        mvc.perform(
+                multipart("/api/v1/site/media")
+                    .file(file)
+                    .with(user("ops").roles("OPERATIONS"))
+                    .with(csrf()))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.mediaType").value("image/png"))
+            .andExpect(jsonPath("$.url").isString())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String url = JsonPath.read(uploaded, "$.url");
+
+    mvc.perform(get(url).with(anonymous()))
+        .andExpect(status().isOk())
+        .andExpect(content().contentType(MediaType.IMAGE_PNG))
+        .andExpect(content().bytes(png));
+
+    mvc.perform(
+            post("/api/v1/site/materials")
+                .with(user("ops").roles("OPERATIONS"))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    json.writeValueAsString(
+                        Map.of(
+                            "name",
+                            "40 MM Aggregate",
+                            "grade",
+                            "40 mm",
+                            "useText",
+                            "Road sub-base",
+                            "rate",
+                            800,
+                            "image",
+                            url))))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.image").value(url));
+
+    mvc.perform(
+            post("/api/v1/site/plants")
+                .with(user("ops").roles("OPERATIONS"))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    json.writeValueAsString(
+                        Map.of(
+                            "name",
+                            "Neemrana Hub",
+                            "place",
+                            "Neemrana, Rajasthan",
+                            "note",
+                            "New yard",
+                            "image",
+                            url))))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.image").value(url));
   }
 
   @SuppressWarnings("unchecked")

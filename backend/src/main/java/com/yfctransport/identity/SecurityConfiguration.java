@@ -38,6 +38,8 @@ class SecurityConfiguration {
                     .permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/site")
                     .permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/v1/site/media/*")
+                    .permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/site/enquiries")
                     .permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/site/quotes/*")

@@ -8,7 +8,8 @@ import java.util.*;
 
 class SiteDtos {
   static final String IMAGE =
-      "/media/(agg-20|agg-10|agg-vsi|agg-dust|agg-msand|plant|hero|truck)\\.jpg";
+      "(/media/(agg-20|agg-10|agg-vsi|agg-dust|agg-msand|plant|hero|truck)\\.jpg"
+          + "|/api/v1/site/media/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})";
 
   enum Stage {
     CONFIRMED,
@@ -117,6 +118,14 @@ class SiteDtos {
 
   record EnquiryView(
       UUID id, String reference, String name, String phone, String note, Instant createdAt) {}
+
+  record UploadedMedia(
+      UUID id,
+      String url,
+      String filename,
+      String mediaType,
+      int byteSize,
+      String storageBackend) {}
 
   record EnquiryReceipt(String reference) {}
 

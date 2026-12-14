@@ -1,8 +1,8 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, Check } from "lucide-react";
-import { post, put, request } from "./api";
+import { ArrowUpRight, Check, Upload } from "lucide-react";
+import { post, put, request, upload } from "./api";
 import { ErrorBox, Field, Heading, Notice, Status, Tabs } from "./ui";
 
 type Profile = Record<string, string>;
@@ -514,7 +514,7 @@ function AddMaterial({ onSaved }: { onSaved: () => void }) {
             grade: form.get("grade"),
             useText: form.get("useText"),
             rate: Number(form.get("rate")),
-            image: form.get("image"),
+            image: preview,
           });
           formElement.reset();
           setPreview(images[0]);
@@ -686,7 +686,7 @@ function AddPlant({ onSaved }: { onSaved: () => void }) {
             name: form.get("name"),
             place: form.get("place"),
             note: form.get("note"),
-            image: form.get("image"),
+            image: preview,
           });
           formElement.reset();
           setPreview("/media/plant.jpg");
@@ -1001,6 +1001,8 @@ function QuoteRow({ row, onSaved }: { row: Quote; onSaved: () => void }) {
   );
 }
 
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
 function ImageField({
   label = "Photo",
   value,
@@ -1012,26 +1014,86 @@ function ImageField({
   onChange?: (image: string) => void;
   name?: string;
 }) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadedLabel, setUploadedLabel] = useState<string | null>(null);
   const src = value || images[0];
+  const isCustomUpload = !images.includes(src);
+
+  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setUploadError(null);
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setUploadError("Please choose a JPG, PNG, or WebP image.");
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setUploadError("Image is too large. Maximum size is 5 MB.");
+      return;
+    }
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await upload<{ url: string; filename: string }>(
+        "/api/v1/site/media",
+        formData,
+      );
+      setUploadedLabel(res.filename || file.name);
+      onChange?.(res.url);
+    } catch (caught) {
+      setUploadError(
+        caught instanceof Error ? caught.message : "Could not upload image.",
+      );
+    } finally {
+      setUploading(false);
+    }
+  }
+
   return (
     <Field label={label}>
       <div className="desk-img-picker">
         <img src={src} alt="" className="desk-thumb" />
         <select
-          name={name}
-          value={name ? undefined : src}
-          defaultValue={name ? src : undefined}
-          onChange={
-            onChange ? (event) => onChange(event.target.value) : undefined
-          }
+          value={src}
+          onChange={(event) => {
+            setUploadError(null);
+            onChange?.(event.target.value);
+          }}
         >
+          {isCustomUpload && (
+            <option value={src}>
+              {uploadedLabel ? `Uploaded: ${uploadedLabel}` : "Uploaded photo"}
+            </option>
+          )}
           {images.map((image) => (
             <option key={image} value={image}>
               {image.replace("/media/", "")}
             </option>
           ))}
         </select>
+        {name && <input type="hidden" name={name} value={src} />}
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="desk-file-hidden"
+          onChange={handleFileChange}
+        />
+        <button
+          type="button"
+          className="button secondary desk-upload-btn"
+          disabled={uploading}
+          onClick={() => fileRef.current?.click()}
+        >
+          <Upload size={14} />
+          {uploading ? "Uploading…" : "Upload photo"}
+        </button>
       </div>
+      {uploadError && <span className="desk-upload-err">{uploadError}</span>}
     </Field>
   );
 }

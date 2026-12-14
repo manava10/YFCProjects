@@ -2,21 +2,28 @@ package com.yfctransport.site;
 
 import jakarta.validation.Valid;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/v1/site")
 class SiteController {
   private static final long CACHE_TTL_MS = 60_000L;
   private final SiteService site;
+  private final SiteMediaService media;
   private volatile CachedCatalog cached;
 
   private record CachedCatalog(SiteDtos.Catalog value, long expiresAt) {}
 
-  SiteController(SiteService site) {
+  SiteController(SiteService site, SiteMediaService media) {
     this.site = site;
+    this.media = media;
   }
 
   private void evict() {
@@ -138,5 +145,23 @@ class SiteController {
   @PreAuthorize("hasAnyRole('SUPER_ADMIN','OPERATIONS')")
   SiteDtos.StaffQuote stage(@PathVariable UUID id, @Valid @RequestBody SiteDtos.StageInput input) {
     return site.advance(id, input.stage());
+  }
+
+  @PostMapping(value = "/media", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+  @ResponseStatus(HttpStatus.CREATED)
+  @PreAuthorize("hasAnyRole('SUPER_ADMIN','OPERATIONS')")
+  SiteDtos.UploadedMedia uploadMedia(@RequestPart("file") MultipartFile file) {
+    return media.upload(file);
+  }
+
+  @GetMapping("/media/{id}")
+  ResponseEntity<byte[]> getMedia(@PathVariable UUID id) {
+    SiteMediaService.MediaPayload payload = media.load(id);
+    return ResponseEntity.ok()
+        .contentType(MediaType.parseMediaType(payload.mediaType()))
+        .cacheControl(CacheControl.maxAge(365, TimeUnit.DAYS).cachePublic().immutable())
+        .eTag("\"" + payload.sha256() + "\"")
+        .header("X-Content-Type-Options", "nosniff")
+        .body(payload.bytes());
   }
 }

@@ -144,7 +144,7 @@ export function PrintableInvoice({ bill }: { bill: RecordData }) {
         <div className="print-header">
           <div>
             <h2>
-              YFC TRANSPORT &amp; MATERIALS
+              YFC TRANSPORT &amp; BUILDING MATERIAL SUPPLY
               {branch?.name ? ` — ${String(branch.name)}` : ""}
             </h2>
             {branch ? (
@@ -346,7 +346,7 @@ export function PrintableChallan({ trip }: { trip: RecordData }) {
         <div className="print-header">
           <div>
             <h2>
-              YFC TRANSPORT &amp; MATERIALS
+              YFC TRANSPORT &amp; BUILDING MATERIAL SUPPLY
               {branch?.name ? ` — ${String(branch.name)}` : ""}
             </h2>
             {branch ? (
@@ -468,7 +468,7 @@ export function PrintableAdjustmentNote({ note }: { note: RecordData }) {
         <div className="print-header">
           <div>
             <h2>
-              YFC TRANSPORT &amp; MATERIALS
+              YFC TRANSPORT &amp; BUILDING MATERIAL SUPPLY
               {branch?.name ? ` — ${String(branch.name)}` : ""}
             </h2>
             {branch ? (

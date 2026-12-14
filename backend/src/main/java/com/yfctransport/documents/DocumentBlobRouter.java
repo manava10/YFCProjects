@@ -13,7 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
  * supporting seamless hybrid downloads across previously stored backends during migrations.
  */
 @Component
-class DocumentBlobRouter {
+class DocumentBlobRouter implements MediaBlobStorage {
   private final String activeBackend;
   private final LocalDocumentBlobStore local;
   private final S3DocumentBlobStore s3;
@@ -35,11 +35,14 @@ class DocumentBlobRouter {
     this.s3 = new S3DocumentBlobStore(s3Bucket, s3Region, s3Prefix, s3Endpoint);
   }
 
-  String activeBackend() {
+  @Override
+  public String activeBackend() {
     return activeBackend;
   }
 
-  String storeExternal(UUID id, String targetType, String filename, String mediaType, byte[] bytes) {
+  @Override
+  public String storeExternal(
+      UUID id, String targetType, String filename, String mediaType, byte[] bytes) {
     return switch (activeBackend) {
       case "LOCAL" -> local.put(id, targetType, filename, mediaType, bytes);
       case "S3" -> s3.put(id, targetType, filename, mediaType, bytes);
@@ -47,7 +50,8 @@ class DocumentBlobRouter {
     };
   }
 
-  byte[] readExternal(String backend, String storageKey) {
+  @Override
+  public byte[] readExternal(String backend, String storageKey) {
     return switch (backend) {
       case "LOCAL" -> local.get(storageKey);
       case "S3" -> s3.get(storageKey);
@@ -57,7 +61,8 @@ class DocumentBlobRouter {
     };
   }
 
-  void deleteExternalQuietly(String backend, String storageKey) {
+  @Override
+  public void deleteExternalQuietly(String backend, String storageKey) {
     if ("LOCAL".equals(backend)) local.deleteQuietly(storageKey);
     else if ("S3".equals(backend)) s3.deleteQuietly(storageKey);
   }

@@ -167,14 +167,14 @@ function statIconFor(label: string) {
 
 function YfcTriLogo({ to = "/" }: { to?: string }) {
   return (
-    <Link className="yfc-tri-brand" to={to} aria-label="YFC Transport home">
+    <Link className="yfc-tri-brand" to={to} aria-label="YFC Transport & Building Material Supply home">
       <span className="yfc-tri-letters">
         <span className="yfc-y">Y</span>
         <span className="yfc-f">F</span>
         <span className="yfc-c">C</span>
       </span>
       <span className="yfc-tri-sub">
-        <strong>TRANSPORT</strong>
+        <strong>TRANSPORT &amp; BUILDING</strong>
         <small>MATERIAL SUPPLY</small>
       </span>
     </Link>
@@ -193,12 +193,12 @@ function PublicHeader({
   const [open, setOpen] = useState(false);
   const telHref = `tel:${phone.replace(/[^+0-9]/g, "")}`;
   return (
-    <header className="pub-header">
+    <header className={home ? "pub-header pub-header-hero" : "pub-header"}>
       <div className="pub-utility">
         <div className="pub-wrap pub-utility-row">
           <div className="pub-utility-left">
             <span className="pub-since">Since 2004</span>
-            <span className="pub-sep">·</span>
+            <span className="pub-sep">|</span>
             <span className="pub-inline-icon">
               <MapPin size={13} /> Pan India Delivery
             </span>
@@ -207,6 +207,7 @@ function PublicHeader({
             <a href={telHref} className="pub-inline-icon">
               <Phone size={13} /> {phone}
             </a>
+            <span className="pub-sep">|</span>
             <a href={`mailto:${email}`} className="pub-inline-icon">
               <Mail size={13} /> {email}
             </a>
@@ -218,8 +219,12 @@ function PublicHeader({
         <div className="pub-wrap pub-nav-row">
           <YfcTriLogo to="/" />
           <nav className="pub-nav-links" aria-label="Primary">
-            {NAV_LINKS.map(([href, label]) => (
-              <a key={href} href={home ? href : `/${href}`}>
+            {NAV_LINKS.map(([href, label], idx) => (
+              <a
+                key={href}
+                href={home ? href : `/${href}`}
+                className={home && idx === 0 ? "pub-nav-active" : undefined}
+              >
                 {label}
               </a>
             ))}
@@ -380,7 +385,7 @@ export function PublicSite() {
 
   function downloadBrochure() {
     const lines = [
-      "YFC TRANSPORT & MATERIALS — COMPANY PROFILE",
+      "YFC TRANSPORT & BUILDING MATERIAL SUPPLY — COMPANY PROFILE",
       "============================================",
       `Since 2004 · Pan India Building Material Supply & Owned-Fleet Logistics`,
       `Phone / WhatsApp: ${phone}`,
@@ -487,7 +492,7 @@ export function PublicSite() {
             <div className="pub-hero-visual">
               <figure className="pub-truck-frame">
                 <img
-                  src="/media/truck.jpg?v=2"
+                  src="/media/truck.jpg?v=3"
                   alt="YFC Transport owned TATA Signa tipper fleet"
                   fetchPriority="high"
                   decoding="async"
