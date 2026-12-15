@@ -439,7 +439,7 @@
       rgba(255, 255, 255, 0) 28%,
       rgba(241, 245, 249, 0.25) 100%
     ),
-    url("/media/hero.jpg?v=3");
+    url("/media/hero.jpg?v=4");
   background-size: cover;
   background-position: center 35%;
   background-repeat: no-repeat;
@@ -1881,7 +1881,7 @@
         rgba(255, 255, 255, 0.78) 55%,
         rgba(255, 255, 255, 0.45) 100%
       ),
-      url("/media/hero.jpg?v=3");
+      url("/media/hero.jpg?v=4");
   }
   .yfc-public .pub-nav-links,
   .pub-nav-actions {

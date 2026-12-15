@@ -492,7 +492,7 @@ export function PublicSite() {
             <div className="pub-hero-visual">
               <figure className="pub-truck-frame">
                 <img
-                  src="/media/truck.jpg?v=3"
+                  src="/media/truck.jpg?v=4"
                   alt="YFC Transport owned TATA Signa tipper fleet"
                   fetchPriority="high"
                   decoding="async"
